@@ -13,6 +13,51 @@ Live paths: `/` landing with the **Watch it work** demo · `/app` workspace.
 - Lawyer approve → version hash → `.docx` export
 - Matters persist in this browser (localStorage + IndexedDB). Not used to train.
 
+## How a draft is built
+
+The model does not write clauses. Templates inject `[PLACEHOLDERS]` from intake; Indian-law mandates are hardcoded.
+
+```mermaid
+flowchart LR
+  A[Brief / Q&A] --> B[Intake]
+  B --> C[Approved template]
+  C --> D[Clause mapping]
+  D --> E[Rules review]
+  E --> F{HIGH flags?}
+  F -->|yes| G[Lawyer fixes]
+  G --> E
+  F -->|no| H[Lawyer approves]
+  H --> I[".docx export"]
+```
+
+Click a review requirement (R1–R6) to jump to its mapped clause. Approve is blocked until HIGH flags are clear.
+
+## Where data lives
+
+No login. The lawyer's browser is the source of truth. Groq is optional and used only when review is asked to call the model.
+
+```mermaid
+flowchart TB
+  subgraph Device["Lawyer's device"]
+    L[Landing /]
+    W[Workspace /app]
+    V[(localStorage + IndexedDB)]
+    W --- V
+  end
+  subgraph Server["Netlify"]
+    API["draft · mapping · review · matters"]
+  end
+  subgraph Optional["Only if lawyer asks"]
+    G[Groq · Qwen]
+  end
+  L --> W
+  W --> API
+  API -->|"template inject, no LLM"| W
+  API -.->|"optional review"| G
+```
+
+Drafts are not used to train. Server vault writes on Netlify are best-effort; the browser vault is what the demo relies on.
+
 ## Setup
 
 ```bash
