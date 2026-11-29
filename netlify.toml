@@ -5,3 +5,7 @@
 [build.environment]
   NODE_VERSION = "20"
   NEXT_TELEMETRY_DISABLED = "1"
+  # GROQ_MODEL is a public model name (not a secret) that appears in docs and
+  # as a code default, so exclude it from secrets scanning. GROQ_API_KEY is
+  # still scanned.
+  SECRETS_SCAN_OMIT_KEYS = "GROQ_MODEL"
