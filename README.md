@@ -1,62 +1,26 @@
 # ClauseCraft
 
-Traceable Indian Legal Drafting Engine — a lawyer-facing dashboard that fills vetted Indian contract templates, never free-writes clauses, and shows which user input produced each clause.
+Lawyer-facing Indian contract workspace. Drafts are assembled from approved templates — the model does not write clauses from scratch. Every clause traces back to an intake fact or a hardcoded Indian-law mandate. The agent never signs or sends.
 
-## Why this exists
+Live paths: `/` landing with the **Watch it work** demo · `/app` workspace.
 
-Most drafting tools hide the model. ClauseCraft is a **glass box**: every clause is mapped to a captured input or a hardcoded Indian-law mandate (GST, Arbitration and Conciliation Act, 1996, Indian Contract Act, 1872, DPDP Act, 2023). Jurisdiction defaults to **courts in an Indian city** (for example, Bengaluru). There are no US or UK fallbacks.
+## What it does
 
-## Architecture
-
-```text
-User intake  →  one clarifying question
-        ↓
-Template retrieval (in-process store + optional Chroma)
-        ↓
-Placeholder injection  ([PARTY_A], [CITY], …)
-        ↓
-Optional Groq fill of leftover tags (rejected if Indian clauses drop)
-        ↓
-requirementMapping[]  +  COMPLIANCE_RULES
-        ↓
-Dashboard: Chat | Draft | Glass-box map
-```
-
-```mermaid
-flowchart LR
-  A[Chat intake] --> B[Draft API]
-  B --> C{Fields complete?}
-  C -->|no| D[One clarifying question]
-  C -->|yes| E[Retrieve Indian template]
-  E --> F[Inject variables]
-  F --> G[requirementMapping]
-  G --> H[Contract viewer]
-  H --> I[Review API]
-  I --> J[Hardcoded rules + LLM checklist]
-```
-
-**Template injection > generation.** `lib/legal-templates.ts` is the source of truth. Groq only replaces `[PLACEHOLDERS]`. If the model output loses GST, arbitration, or Indian courts, the injected template is returned instead.
-
-## Design
-
-| Token | Hex |
-| --- | --- |
-| Deep Teal | `#122443` |
-| Teal Light | `#1A335C` |
-| Stone | `#EAE8D4` |
-| Burnt Orange | `#B95C26` |
-
-Font: Inter.
+- Four live templates: Mutual NDA, Freelancer Agreement, Service Agreement, Master Services Agreement
+- Paste a term sheet or answer one question at a time — nothing is silently defaulted
+- GST, ICA 1872, Arbitration and Conciliation Act 1996, DPDP 2023, and Indian-city seat are injected from the template
+- Rules-only compliance review by default; HIGH flags block approve
+- Lawyer approve → version hash → `.docx` export
+- Matters persist in this browser (localStorage + IndexedDB). Not used to train.
 
 ## Setup
 
 ```bash
-cd clausecraft-app
 npm install
-cp .env.example .env.local   # Windows: copy .env.example .env.local
+copy .env.example .env.local
 ```
 
-Set in `.env.local`:
+`.env.local`:
 
 ```
 GROQ_API_KEY=your_key_here
@@ -67,106 +31,49 @@ GROQ_MODEL=qwen/qwen3.8-27b
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000) then [http://localhost:3000/app](http://localhost:3000/app).
 
 `.env.local` is gitignored. Do not commit keys.
 
-Optional: `CHROMA_URL` points at a Chroma server. If unset, templates are retrieved from an in-process lexical store so Vercel and local `npm run dev` both work without Docker.
-
-## API
-
-All routes return JSON and never block the UI. Failures log to the server console and send a graceful payload.
-
-### `POST /api/draft`
-
-Clarifying questions **or** template fill + requirement mapping.
-
-Request:
-
-```json
-{
-  "messages": [{ "role": "user", "content": "Party A: TechCorp Pvt Ltd, Party B: Innovate Solutions, Scope: Software dev, Jurisdiction: Bengaluru" }],
-  "contractType": "Indian Mutual NDA",
-  "userInputs": { "parties": true, "scope": true, "jurisdiction": true }
-}
+```bash
+npm test
 ```
 
-Incomplete intake:
+## Deploy (Netlify)
 
-```json
-{
-  "chatMessage": "What is the legal name of Party A (first company or person)?",
-  "contractDraft": null,
-  "mapping": [],
-  "requirementMapping": []
-}
-```
+1. Import this repository (repo root is the Next.js app).
+2. Build command: `npm run build` (see `netlify.toml`).
+3. Environment variables: `GROQ_API_KEY`, `GROQ_MODEL=qwen/qwen3.8-27b`.
+4. Deploy. Landing is `/`. Workspace is `/app`.
 
-Complete intake returns `contractDraft` (markdown) and `requirementMapping`: `{ id, inputKey, userInput, clauseNumber, clauseTitle, status }`.
+Drafts stay on the lawyer's device. Server-side vault writes are best-effort on serverless.
 
-### `POST /api/review`
+## Indian law in the templates
 
-Hardcoded `COMPLIANCE_RULES` plus a short review prompt.
-
-Request:
-
-```json
-{
-  "contractText": "Non-compete: 5 years post-termination. No GST mentioned.",
-  "contractType": "Indian Freelancer Agreement"
-}
-```
-
-Response:
-
-```json
-{
-  "redFlags": [
-    { "clause": "GST / Consideration", "riskLevel": "HIGH", "suggestion": "Commercial agreements must include GST clause", "ruleId": "GST_MISSING" }
-  ]
-}
-```
-
-### `POST /api/mapping`
-
-Rebuilds the glass-box map from a draft and structured inputs.
-
-## Indian law baked into templates
-
-| Clause | Why it exists |
+| Clause | Authority |
 | --- | --- |
-| GST (CGST / IGST) | Taxable supplies must be invoiced under Indian GST law. |
-| Arbitration and Conciliation Act, 1996 | Seat in an Indian city; no ICC/LCIA defaults. |
-| Courts in `[CITY]`, India | Exclusive jurisdiction for Indian commercial parties. |
-| Indian Contract Act, 1872 | Governing law; s.27 voids post-term non-competes. |
-| DPDP Act, 2023 | Personal data of Indian data principals. |
-| Work-for-hire + Copyright Act, 1957 | Freelancer IP assignment for India. |
-| Independent contractor | Avoids accidental employment / PF-ESI characterisation. |
+| GST invoice / GSTIN | CGST / IGST 2017 |
+| Seat and venue in an Indian city | Arbitration and Conciliation Act, 1996 |
+| Courts in `[CITY]`, India | ICA 1872 · s.28 |
+| Governing law | Indian Contract Act, 1872 |
+| Personal data of Indian data principals | DPDP Act, 2023 |
+| Post-term non-compete disclaimed | ICA 1872 · s.27 |
+| Work-for-hire assignment | Copyright Act, 1957 |
 
-## Project layout
+## Layout
 
 ```text
-clausecraft-app/
-├── lib/                 Legal templates, rules, prompts, retrieval
-├── components/          ChatPanel, ContractViewer, MappingSidebar
-└── src/app/
-    ├── page.tsx         Lawyer dashboard
-    └── api/draft|review|mapping
+public/landing/     Landing + Watch it work simulation
+src/app/page.tsx    Serves the landing
+src/app/app/        Workspace
+src/app/api/        draft, review, mapping, matters, health
+lib/                Templates, intake, compliance rules, vault
+components/         Chat, draft viewer, review rail, matters
 ```
 
-## Deploy (Vercel)
+## Demo (about two minutes)
 
-1. Push this folder to GitHub (you own git; this tree does not push itself).
-2. Import the repo in Vercel.
-3. Add `GROQ_API_KEY` (and optional `GROQ_MODEL`) in project environment variables.
-4. Deploy. Smoke-test Chat → Draft → Map → Review on the live URL.
-
-## Demo script (about two minutes)
-
-1. Open the dashboard. Confirm Deep Teal / Stone / Burnt Orange and the tagline **Traceable. Indian. Sovereign.**
-2. Leave **Indian Mutual NDA**. Show the single clarifying question.
-3. Paste: `Party A: TechCorp Pvt Ltd, Party B: Innovate Solutions, Scope: Software dev, Jurisdiction: Bengaluru`.
-4. Point at GST, Arbitration and Conciliation Act, 1996, and `courts in Bengaluru, India`.
-5. Click clause headings; the right rail highlights the triggering input.
-6. Click **Review Contract**.
-7. Switch to **Indian Freelancer Agreement** and show a fresh intake.
+1. Landing → **Watch it work** (or click the five steps).
+2. **Try the live demo** → pick Freelancer (or paste a brief).
+3. Show GST, seat, DPDP on the draft; click a requirement to jump to its clause.
+4. Run compliance review → lawyer approves → export `.docx`.
