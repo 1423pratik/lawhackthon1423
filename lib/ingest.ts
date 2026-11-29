@@ -127,7 +127,7 @@ export function ingestBrief(text: string, contractType: ContractType): Extracted
   if (amountRaw) extracted.AMOUNT = amount(amountRaw);
 
   const cityHit = CITIES.find((item) => new RegExp(`\\b${item}\\b`, "i").test(blob));
-  if (cityHit) extracted.CITY = city(cityHit);
+  if (cityHit) extracted.CITY = city(cityHit) ?? cityHit;
 
   return extracted;
 }
