@@ -1,5 +1,3 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
 # dependencies
 /node_modules
 /.pnp
@@ -27,10 +25,21 @@ yarn-error.log*
 
 # local env files
 .env*.local
+.env.local
 
-# vercel
+# workspace vault (no hosted DB)
+.data/
+
+# vercel / netlify
 .vercel
+.netlify
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# editor / agent
+.cursorrules
+.cursor
+.cursor/
+.vscode
